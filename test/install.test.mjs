@@ -49,7 +49,7 @@ test('the closing line names the apps a default install does not reach, and the 
   const bare = install(alone).out;
   assert.doesNotMatch(bare, /is on this machine|are on this machine/, 'no app folder, nothing to say about one');
   assert.match(bare, new RegExp(`Installed\\. Call the 100x skill with a brief in a new thread of your agent app\\.\\n${MODES_LINE}\\nNo agent app was found here\\.`));
-  assert.match(bare, /No agent app was found here\. If yours does not read ~\/\.agents\/skills, run `100x install --also claude,codex,opencode,cursor` to link the skills into its folder\./);
+  assert.match(bare, /No agent app was found here\. If yours does not read ~\/\.agents\/skills, run `100x install --also claude,codex,opencode,pi,cursor` to link the skills into its folder\./);
   const cursor = sandbox();
   const named = install(cursor, '--also', 'cursor').out;
   assert.match(named, /Installed\. Call the 100x skill with a brief in a new thread\. `\/100x` in Cursor\.\n/);
@@ -370,18 +370,42 @@ test('an install record that is a symlink stops the install before anything chan
 
 test('--also links the skills into other apps folders too, and uninstall removes only what was made', () => {
   const box = sandbox();
-  const result = install(box, '--also', 'claude,codex');
+  const mine = path.join(box.dir, 'my-app', 'skills');
+  const result = install(box, '--also', 'claude,codex,pi', '--also-dir', mine);
   assert.equal(result.code, 0, result.out + result.err);
-  for (const dir of [['.claude', 'skills'], ['.codex', 'skills'], ['.agents', 'skills']]) {
+  assert.match(result.out, /Installed\. Call the 100x skill with a brief in a new thread\. `\/100x` in Claude Code, `\/skill:100x` in Pi\./);
+  for (const dir of [['.claude', 'skills'], ['.codex', 'skills'], ['.pi', 'agent', 'skills'], ['.agents', 'skills']]) {
     for (const name of SKILLS) assert.equal(fs.realpathSync(path.join(box.home, ...dir, name)), fs.realpathSync(path.join(ROOT, 'skills', name)));
   }
+  for (const name of SKILLS) assert.equal(fs.realpathSync(path.join(mine, name)), fs.realpathSync(path.join(ROOT, 'skills', name)), '--also-dir links too');
   assert.equal(fs.existsSync(path.join(box.home, '.cursor')), false, 'an app that was not named is left alone');
   const bad = install(box, '--also', 'nope');
   assert.notEqual(bad.code, 0);
   assert.match(bad.err, /Unknown app "nope"/);
   const undo = cli(['install', '--uninstall'], { env: box.env });
   assert.equal(undo.code, 0, undo.out + undo.err);
-  for (const dir of [['.claude', 'skills'], ['.codex', 'skills']]) assert.deepEqual(entries(path.join(box.home, ...dir)), []);
+  for (const dir of [['.claude', 'skills'], ['.codex', 'skills'], ['.pi', 'agent', 'skills']]) assert.deepEqual(entries(path.join(box.home, ...dir)), []);
+  assert.deepEqual(entries(mine), [], 'uninstall takes the links out of a folder the record knows');
+  box.cleanup();
+});
+
+// A folder reached twice, once by its own path and once through a symlink, used to be linked twice: the record of the second pass lost the link it
+// replaced, and that record is the one uninstall removes first, so the owner's own link never came back.
+test('a folder reached by two spellings is linked once, so uninstall gives back the link that --force replaced', () => {
+  const box = sandbox();
+  const where = layout(box);
+  const mine = path.join(box.dir, 'my-100x');
+  write(path.join(mine, 'SKILL.md'), '---\nname: 100x\ndescription: Mine.\n---\n');
+  fs.mkdirSync(where.skills, { recursive: true });
+  symlink(mine, path.join(where.skills, '100x'));
+  const alias = path.join(box.dir, 'skills-alias');
+  symlink(where.skills, alias);
+  const result = install(box, '--force', '--also-dir', alias);
+  assert.equal(result.code, 0, result.out + result.err);
+  assert.equal(fs.realpathSync(path.join(where.skills, '100x')), fs.realpathSync(path.join(ROOT, 'skills', '100x')), 'the link is replaced once');
+  const undo = cli(['install', '--uninstall'], { env: box.env });
+  assert.equal(undo.code, 0, undo.out + undo.err);
+  assert.equal(fs.realpathSync(path.join(where.skills, '100x')), fs.realpathSync(mine), 'the link you had made is back');
   box.cleanup();
 });
 

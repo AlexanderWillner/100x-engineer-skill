@@ -69,10 +69,13 @@ test('the plugin folder holds no script, no package-manager file and none of the
 
 test('every call in the plugin form names the plugin by its manifest name', () => {
   const callForm = /\/([a-z0-9][a-z0-9-]*):100x\b/g;
+  // Pi's own command for a skill is /skill:<name>. The plugin ships the skills as they are, so that one keeps its prefix in the copy.
+  const OTHER_APP = new Set(['skill']);
   let seen = 0;
   for (const rel of files.filter((f) => f.endsWith('.md'))) {
     for (const [, prefix] of fs.readFileSync(path.join(dir, rel), 'utf8').matchAll(callForm)) {
       seen += 1;
+      if (OTHER_APP.has(prefix)) continue;
       assert.equal(prefix, manifest.name, `${rel} calls /${prefix}:100x… but the plugin is ${manifest.name}`);
     }
   }
