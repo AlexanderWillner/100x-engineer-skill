@@ -11,7 +11,7 @@
 | Claude Code, as the plugin | `/100x-engineer:100x` | the plugin's own folder, which Claude Code keeps | the same skills as a copy, not run by the author yet |
 | Codex | `$100x` | `~/.codex/skills` or `~/.agents/skills` | folder from its docs, untested here |
 | opencode | name it in words | `~/.config/opencode/skills` | folder from its docs, untested here |
-| Pi | `/skill:100x` | `~/.agents/skills` or `~/.pi/agent/skills` | folder and flags from its docs, untested here |
+| Pi | `/skill:100x` | `~/.agents/skills` or `~/.pi/agent/skills` | folder from its docs, untested here |
 
 The call is the skill's name, so the modes are called the same way: `/100x-status` in Cursor and Claude Code, `$100x-status` in Codex, `/skill:100x-status` in Pi. In opencode, name the skill in words.
 
@@ -39,13 +39,13 @@ Either way the log holds the start and the task id, so a resumed thread knows on
 
 - Cursor. `100x helper models`. The effort and the context window are parameters of the model, set with `--effort` and `--context`.
 - Claude Code. No list command. `--model` takes an alias such as `opus`, `sonnet` or a full model name, and `--effort` takes `low`, `medium`, `high`, `xhigh` or `max`.
-- Pi. `pi --list-models` lists the ids as `provider/model`, which `--model` takes with an optional `:<level>` suffix, and `--thinking` takes `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. An OpenCode Go subscription is the provider `opencode-go` here, so its ids read `opencode-go/kimi-k3.1-pro`. The provider prefix is enough, so a command passes no `--provider`.
+- Pi. `pi --list-models` lists the ids as `provider/model`, which `--model` takes with an optional `:<level>` suffix, and `--thinking` takes `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. An OpenCode Go subscription is the provider `opencode-go` here, so its ids read `opencode-go/kimi-k3.1-pro`. `--model` takes that id on most providers; a gateway such as `litellm` is refused it and takes `--provider <instance> --model <id>` instead.
 - opencode. `opencode models` lists the ids as `provider/model`, and `opencode run -m` takes one with an optional `#variant`. An OpenCode Go subscription is the provider `opencode-go`, added once with `/connect`, so its ids read `opencode-go/kimi-k3.1-pro`.
 - Any other app. Use its own model menu or list command. With neither, ask the owner for the names.
 
 ## The judge as a command
 
-When `review.command` is set, `100x review-run` starts it in the background. It is set only in the global config, because a shell command in a project file would run for anyone who opens that project. The command reads its settings from environment variables. `X100_MODEL`, `X100_EFFORT`, `X100_TASK`, plus `X100_OPT_<ID>` for every other option. Empty ones are left out by the `${VAR:+...}` form below. The judge runs unattended, so nothing can answer an approval prompt. No template starts an app with its approvals off. Where the app takes an allow rule, the template names the commands the judge may run, and, when the owner's own settings add no broader allow rule, the app refuses everything else. Pi takes none, and its section says how to bound it. The judge reads the project, writes its findings and screenshots under `.100x/`, runs `100x shots` and `100x text lint`, and starts the project with its own run command. The rule covers only the test, build and lint scripts, so add the project's run command to it, spelled out: `Bash(npm run dev *)` for `npm run dev`. The judge still runs the owner's project code with the owner's permissions on the owner's machine. Use it on projects the owner wrote. For a project the owner cloned or was sent, judge through the app's own subagent tool instead, because that project's files are part of what the judge reads.
+When `review.command` is set, `100x review-run` starts it in the background. It is set only in the global config, because a shell command in a project file would run for anyone who opens that project. The command reads its settings from environment variables. `X100_MODEL`, `X100_EFFORT`, `X100_TASK`, plus `X100_OPT_<ID>` for every other option. Empty ones are left out by the `${VAR:+...}` form below. The judge runs unattended, so nothing can answer an approval prompt. No template starts an app with its approvals off. Each one names the commands the judge may run in an allow rule, and, when the owner's own settings add no broader allow rule, the app refuses everything else. The judge reads the project, writes its findings and screenshots under `.100x/`, runs `100x shots` and `100x text lint`, and starts the project with its own run command. The rule covers only the test, build and lint scripts, so add the project's run command to it, spelled out: `Bash(npm run dev *)` for `npm run dev`. The judge still runs the owner's project code with the owner's permissions on the owner's machine. Use it on projects the owner wrote. For a project the owner cloned or was sent, judge through the app's own subagent tool instead, because that project's files are part of what the judge reads.
 
 Write the command and the model together. `100x config set review.command '<command>' --global` and `100x config role review --model <id> [--option effort=<level>] --global`. A command wins over the app's own subagent tool, so a person who uses two apps clears it in one of them with `100x config unset review.command --global`.
 
@@ -101,13 +101,7 @@ opencode run ${X100_MODEL:+-m "$X100_MODEL"} "$X100_TASK"
 
 ### pi
 
-Flags read from `pi --help`, run against Pi 1.7.0. `--print` sends the task as the prompt and exits, `--no-session` keeps the judge out of the owner's sessions, and `--thinking` takes the levels the model list gives. The model goes with `--provider` when the role names one: Pi refused the joined `provider/model` id for a gateway provider such as `litellm`, and the pair also settles a model that two providers offer. The judge loads the app as it is, because a provider such as `litellm` can come from a package; `--tools` and `--no-mcp` still keep it to the four tools it needs and no MCP server. Stock Pi has no subagent tool, so a judge starts as this command, and a run that wants children goes without them.
-
-```sh
-pi --print --no-session --no-mcp --tools read,bash,edit,write ${X100_MODEL:+--model "$X100_MODEL"${X100_PROVIDER:+ --provider "$X100_PROVIDER"}} ${X100_EFFORT:+--thinking "$X100_EFFORT"} "$X100_TASK"
-```
-
-Pi asks for no approval before a tool call and offers no allow rule for commands, so this judge runs with the owner's permissions. Bound it with the isolation Pi documents in `containerization.md` when the project holds text the owner did not write. `bash` stays, because the judge runs `100x shots`, `100x text lint` and the project's own run command.
+No template here. Pi asks for no approval before a tool call and takes no allow rule for commands, so a judge started through it would run with the owner's permissions and could run any command. That breaks the rule above. Judge through one of the commands before this one, through the app's own subagent tool, or with `100x-solo`, whose stage 6 is a written challenge by this model. Pi's own `containerization.md` documents running Pi in a container; a judge there would need `100x` and Playwright in the image too, which this suite does not set up. Stock Pi has no subagent tool either, so a run that wants children goes without them.
 
 ## Choosing a judge on your own
 
