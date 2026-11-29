@@ -11,10 +11,11 @@
 | Claude Code, as the plugin | `/100x-engineer:100x` | the plugin's own folder, which Claude Code keeps | the same skills as a copy, not run by the author yet |
 | Codex | `$100x` | `~/.codex/skills` or `~/.agents/skills` | folder from its docs, untested here |
 | opencode | name it in words | `~/.config/opencode/skills` | folder from its docs, untested here |
+| Pi | `/skill:100x` | `~/.agents/skills` or `~/.pi/agent/skills` | folder and flags from its docs, untested here |
 
-The call is the skill's name, so the modes are called the same way: `/100x-status` in Cursor and Claude Code, `$100x-status` in Codex. In opencode, name the skill in words.
+The call is the skill's name, so the modes are called the same way: `/100x-status` in Cursor and Claude Code, `$100x-status` in Codex, `/skill:100x-status` in Pi. In opencode, name the skill in words.
 
-`100x install --also claude,codex,opencode,cursor` links the skills into the extra folders. A skill folder an app does not read is harmless.
+`100x install --also claude,codex,opencode,pi,cursor` links the skills into the extra folders, and `--also-dir <folder>` into any other folder an app reads. A skill folder an app does not read is harmless. Cursor and Pi read `~/.agents/skills`, which every install writes, so their own folder is for an install that skips it; with both folders linked, Pi lists each skill twice.
 
 ## In Cursor every helper starts through the SDK
 
@@ -38,6 +39,8 @@ Either way the log holds the start and the task id, so a resumed thread knows on
 
 - Cursor. `100x helper models`. The effort and the context window are parameters of the model, set with `--effort` and `--context`.
 - Claude Code. No list command. `--model` takes an alias such as `opus`, `sonnet` or a full model name, and `--effort` takes `low`, `medium`, `high`, `xhigh` or `max`.
+- Pi. `pi --list-models` lists the ids as `provider/model`, which `--model` takes with an optional `:<level>` suffix, and `--thinking` takes `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. An OpenCode Go subscription is the provider `opencode-go` here, so its ids read `opencode-go/kimi-k3.1-pro`. The provider prefix is enough, so a command passes no `--provider`.
+- opencode. `opencode models` lists the ids as `provider/model`, and `opencode run -m` takes one with an optional `#variant`. An OpenCode Go subscription is the provider `opencode-go`, added once with `/connect`, so its ids read `opencode-go/kimi-k3.1-pro`.
 - Any other app. Use its own model menu or list command. With neither, ask the owner for the names.
 
 ## The judge as a command
@@ -90,10 +93,18 @@ Run this way it reads and answers, and stops at any tool that needs approval. Ad
 
 ### opencode
 
-From memory of its docs. Check `opencode run --help` first. The model is `provider/model`.
+From memory of its docs. Check `opencode run --help` first. The model is `provider/model`, and a subscription provider such as OpenCode Go adds its own prefix, `opencode-go/kimi-k3.1-pro`.
 
 ```sh
 opencode run ${X100_MODEL:+-m "$X100_MODEL"} "$X100_TASK"
+```
+
+### pi
+
+Flags read from `pi --help`, run against Pi 1.7.0. `--print` sends the task as the prompt and exits, `--no-session` keeps the judge out of the owner's sessions, and `--thinking` takes the levels the model list gives. The model goes with `--provider` when the role names one: Pi refused the joined `provider/model` id for a gateway provider such as `litellm`, and the pair also settles a model that two providers offer. The judge loads the app as it is, because a provider such as `litellm` can come from a package; `--tools` and `--no-mcp` still keep it to the four tools it needs and no MCP server. Stock Pi has no subagent tool, so a judge starts as this command, and a run that wants children goes without them.
+
+```sh
+pi --print --no-session --no-mcp --tools read,bash,edit,write ${X100_MODEL:+--model "$X100_MODEL"${X100_PROVIDER:+ --provider "$X100_PROVIDER"}} ${X100_EFFORT:+--thinking "$X100_EFFORT"} "$X100_TASK"
 ```
 
 ## Choosing a judge on your own
