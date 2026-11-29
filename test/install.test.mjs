@@ -389,6 +389,26 @@ test('--also links the skills into other apps folders too, and uninstall removes
   box.cleanup();
 });
 
+// A folder reached twice, once by its own path and once through a symlink, used to be linked twice: the record of the second pass lost the link it
+// replaced, and that record is the one uninstall removes first, so the owner's own link never came back.
+test('a folder reached by two spellings is linked once, so uninstall gives back the link that --force replaced', () => {
+  const box = sandbox();
+  const where = layout(box);
+  const mine = path.join(box.dir, 'my-100x');
+  write(path.join(mine, 'SKILL.md'), '---\nname: 100x\ndescription: Mine.\n---\n');
+  fs.mkdirSync(where.skills, { recursive: true });
+  symlink(mine, path.join(where.skills, '100x'));
+  const alias = path.join(box.dir, 'skills-alias');
+  symlink(where.skills, alias);
+  const result = install(box, '--force', '--also-dir', alias);
+  assert.equal(result.code, 0, result.out + result.err);
+  assert.equal(fs.realpathSync(path.join(where.skills, '100x')), fs.realpathSync(path.join(ROOT, 'skills', '100x')), 'the link is replaced once');
+  const undo = cli(['install', '--uninstall'], { env: box.env });
+  assert.equal(undo.code, 0, undo.out + undo.err);
+  assert.equal(fs.realpathSync(path.join(where.skills, '100x')), fs.realpathSync(mine), 'the link you had made is back');
+  box.cleanup();
+});
+
 test('install takes out a link whose skill was renamed away, and leaves other links alone', () => {
   const box = sandbox();
   const where = layout(box);
